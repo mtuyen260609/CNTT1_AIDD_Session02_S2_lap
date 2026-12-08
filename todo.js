@@ -35,13 +35,39 @@ function parseId(raw) {
   return Number(raw.trim());
 }
 
+function isValidDueDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
 function handleAdd(args) {
-  const title = typeof args[0] === 'string' ? args[0].trim() : '';
+  let due = null;
+  const titleParts = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--due') {
+      const value = args[i + 1];
+      if (typeof value !== 'string' || !isValidDueDate(value)) {
+        fail('Lỗi: Ngày hạn phải đúng dạng YYYY-MM-DD và là ngày có thật.');
+      }
+      due = value;
+      i += 1;
+    } else {
+      titleParts.push(args[i]);
+    }
+  }
+  const title = titleParts.join(' ').trim();
   if (title === '') {
     fail('Lỗi: Tên việc không được rỗng.');
   }
   const data = loadData();
   const task = { id: data.nextId, title, done: false };
+  if (due !== null) {
+    task.due = due;
+  }
   data.nextId += 1;
   data.tasks.push(task);
   saveData(data);
@@ -57,7 +83,8 @@ function handleList() {
   const sorted = [...data.tasks].sort((a, b) => a.id - b.id);
   for (const task of sorted) {
     const mark = task.done ? 'x' : ' ';
-    console.log(`#${task.id} [${mark}] ${task.title}`);
+    const dueText = task.due ? ` (hạn ${task.due})` : '';
+    console.log(`#${task.id} [${mark}] ${task.title}${dueText}`);
   }
 }
 
